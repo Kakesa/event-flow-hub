@@ -11,7 +11,11 @@ dist-ssr
 dev-dist
 node_modules
 *.local
-.env.local
+
+# Env — ne jamais committer de secrets (VITE_* reste public une fois bundlé)
+.env
+.env.*
+!.env.example
 
 # Editor directories and files
 .vscode/*

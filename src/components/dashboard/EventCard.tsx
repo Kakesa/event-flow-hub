@@ -26,6 +26,7 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Event } from '../../types/models';
 import { resolveAssetUrl } from '@/config/env';
+import { eventsApi } from '@/services/api';
 
 interface EventCardProps {
   event: Event;
@@ -40,18 +41,25 @@ const EventCard = ({ event, guestCount = 0, onDelete, onOpen, canEdit = true, ca
   const navigate = useNavigate();
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const eventId = String(event._id || event.id || '');
   
   const eventDate = parseISO(event.date);
   const isUpcoming = isAfter(eventDate, new Date());
 
   const handleDelete = async () => {
+    if (!eventId) return;
     setIsDeleting(true);
-    // Simulation d'appel API pour suppression
-    await new Promise(resolve => setTimeout(resolve, 800));
-    setIsDeleting(false);
-    setDeleteDialogOpen(false);
-    toast.success('Événement supprimé');
-    onDelete?.(event._id);
+    try {
+      await eventsApi.delete(eventId);
+      setDeleteDialogOpen(false);
+      toast.success('Événement supprimé');
+      onDelete?.(eventId);
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Impossible de supprimer l’événement';
+      toast.error(message);
+    } finally {
+      setIsDeleting(false);
+    }
   };
 
   return (
@@ -81,20 +89,20 @@ const EventCard = ({ event, guestCount = 0, onDelete, onOpen, canEdit = true, ca
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="bg-popover">
                 {canEdit && (
-                  <DropdownMenuItem onClick={() => navigate(`/events/edit/${event._id}`)}>
+                  <DropdownMenuItem onClick={() => navigate(`/events/edit/${eventId}`)}>
                     <Edit className="h-4 w-4 mr-2" />
                     Modifier
                   </DropdownMenuItem>
                 )}
-                <DropdownMenuItem onClick={() => navigate(`/events/${event._id}/tables`)}>
+                <DropdownMenuItem onClick={() => navigate(`/events/${eventId}/tables`)}>
                   <Users className="h-4 w-4 mr-2" />
                   Plan de salle
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => navigate(`/events/${event._id}/marque-tables`)}>
+                <DropdownMenuItem onClick={() => navigate(`/events/${eventId}/marque-tables`)}>
                   <Tag className="h-4 w-4 mr-2" />
                   Marque-tables
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => navigate(`/invitations/templates?eventId=${event._id}`)}>
+                <DropdownMenuItem onClick={() => navigate(`/invitations/templates?eventId=${eventId}`)}>
                   <Mail className="h-4 w-4 mr-2" />
                   Envoyer invitations
                 </DropdownMenuItem>
@@ -151,7 +159,7 @@ const EventCard = ({ event, guestCount = 0, onDelete, onOpen, canEdit = true, ca
               <Button 
                 variant="default" 
                 className="flex-1"
-                onClick={() => navigate(`/events/edit/${event._id}`)}
+                onClick={() => navigate(`/events/edit/${eventId}`)}
               >
                 <Edit className="h-4 w-4 mr-2" />
                 Modifier
@@ -160,7 +168,7 @@ const EventCard = ({ event, guestCount = 0, onDelete, onOpen, canEdit = true, ca
             <Button 
               variant="outline" 
               className={canEdit ? "flex-1" : "w-full"}
-              onClick={() => navigate(`/guests?eventId=${event._id}`)}
+              onClick={() => navigate(`/guests?eventId=${eventId}`)}
             >
               Invités
             </Button>

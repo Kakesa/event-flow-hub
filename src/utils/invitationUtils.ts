@@ -2,7 +2,8 @@ import type { Guest, Invitation } from '@/types/models';
 
 /** Identifiant stable d'un invité (id ou _id). */
 export function resolveGuestId(guest: Guest): string {
-  return String(guest.id || guest._id || '');
+  const anyGuest = guest as Guest & { _id?: string };
+  return String(anyGuest.id || anyGuest._id || '');
 }
 
 /** Identifiant invité depuis une invitation (guestId peuplé ou string). */
@@ -18,12 +19,20 @@ export function resolveGuestIdFromInvitation(inv: Invitation): string {
   return String(ref || '');
 }
 
-/** Invitation considérée comme déjà envoyée. */
+/** Invitation considérée comme déjà envoyée (historique). */
 export function isInvitationAlreadySent(inv: Invitation): boolean {
   return inv.status === 'sent' || Boolean(inv.sentAt);
 }
 
-/** Ensemble des invités ayant déjà reçu une invitation. */
+/**
+ * Toute invitation existante exclut l'invité de la liste « à contacter »,
+ * quel que soit le statut (pending / sent / failed).
+ */
+export function isInvitationBlocking(inv: Invitation): boolean {
+  return Boolean(resolveGuestIdFromInvitation(inv));
+}
+
+/** Ensemble des invités ayant déjà une invitation pour l'événement. */
 export function getInvitedGuestIds(
   invitations: Invitation[],
   extraGuestIds: string[] = [],
@@ -31,7 +40,7 @@ export function getInvitedGuestIds(
   const ids = new Set<string>();
 
   for (const inv of invitations) {
-    if (!isInvitationAlreadySent(inv)) continue;
+    if (!isInvitationBlocking(inv)) continue;
     const guestId = resolveGuestIdFromInvitation(inv);
     if (guestId) ids.add(guestId);
   }
@@ -43,7 +52,7 @@ export function getInvitedGuestIds(
   return ids;
 }
 
-/** Invités sans invitation envoyée. */
+/** Invités sans aucune invitation pour l'événement. */
 export function getGuestsWithoutInvitation(
   guests: Guest[],
   invitations: Invitation[],

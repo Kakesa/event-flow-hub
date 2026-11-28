@@ -59,12 +59,14 @@ const Invitations = () => {
   const [selectedGuests, setSelectedGuests] = useState<string[]>([]);
   const [selectedMethod, setSelectedMethod] = useState<DistributionMethod>('email');
   const [loading, setLoading] = useState(true);
+  const [loadingGuests, setLoadingGuests] = useState(false);
   const [sending, setSending] = useState(false);
   const [showEmailComposer, setShowEmailComposer] = useState(false);
   const [whatsappBulkOpen, setWhatsappBulkOpen] = useState(false);
   const [whatsappBulkGuests, setWhatsappBulkGuests] = useState<Guest[]>([]);
   const [whatsappTemplateId, setWhatsappTemplateId] = useState(getStoredWhatsAppTemplateId);
   const [historyRefreshKey, setHistoryRefreshKey] = useState(0);
+  const [guestsError, setGuestsError] = useState<string | null>(null);
 
   // 🔹 Charger les événements
   useEffect(() => {
@@ -89,9 +91,11 @@ const Invitations = () => {
     if (!selectedEvent) return;
 
     const fetchGuests = async () => {
+      setLoadingGuests(true);
+      setGuestsError(null);
       try {
         const [guestsRes, invitationsRes] = await Promise.all([
-          guestsApi.getByEvent(selectedEvent),
+          guestsApi.getByEvent(selectedEvent, { excludeInvited: true }),
           invitationsApi.getByEvent(selectedEvent),
         ]);
         setGuests(guestsRes.data);
@@ -104,8 +108,13 @@ const Invitations = () => {
         setWhatsappInvitedGuestIds(waSentIds);
 
         setSelectedGuests([]);
-      } catch {
-        toast({ title: 'Erreur', description: 'Impossible de charger les invités', variant: 'destructive' });
+      } catch (error: unknown) {
+        const message =
+          error instanceof Error ? error.message : 'Impossible de charger les invités';
+        setGuestsError(message);
+        toast({ title: 'Erreur', description: message, variant: 'destructive' });
+      } finally {
+        setLoadingGuests(false);
       }
     };
 
@@ -117,7 +126,7 @@ const Invitations = () => {
     if (!selectedEvent) return;
     try {
       const [guestsRes, invitationsRes] = await Promise.all([
-        guestsApi.getByEvent(selectedEvent),
+        guestsApi.getByEvent(selectedEvent, { excludeInvited: true }),
         invitationsApi.getByEvent(selectedEvent),
       ]);
       setGuests(guestsRes.data);
@@ -136,8 +145,10 @@ const Invitations = () => {
         ),
       );
       setHistoryRefreshKey((k) => k + 1);
-    } catch {
-      // Erreur silencieuse pour le rafraîchissement
+    } catch (error: unknown) {
+      const message =
+        error instanceof Error ? error.message : 'Impossible de rafraîchir les invités';
+      setGuestsError(message);
     }
   };
 
@@ -190,8 +201,33 @@ const Invitations = () => {
       try {
         await invitationsApi.send(resolveGuestId(guest), selectedEvent, 'whatsapp');
         logWhatsAppAction(selectedEvent, resolveGuestId(guest), guest.name, 'sent');
-      } catch (error) {
-        console.error(error);
+        // Retrait immédiat de la liste locale
+        setGuests((prev) => prev.filter((g) => resolveGuestId(g) !== resolveGuestId(guest)));
+        setSelectedGuests((prev) => prev.filter((id) => id !== resolveGuestId(guest)));
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : '';
+        const code = (error as { code?: string })?.code;
+        const alreadyExists =
+          code === 'INVITATION_ALREADY_EXISTS' ||
+          message.toLowerCase().includes('déjà une invitation');
+        if (alreadyExists) {
+          setGuests((prev) => prev.filter((g) => resolveGuestId(g) !== resolveGuestId(guest)));
+          setSelectedGuests((prev) => prev.filter((id) => id !== resolveGuestId(guest)));
+          toast({
+            title: 'Déjà invité',
+            description: `${guest.name} a déjà une invitation pour cet événement.`,
+            variant: 'destructive',
+          });
+        } else {
+          console.error(error);
+          toast({
+            title: 'Erreur',
+            description: message || "Impossible d'enregistrer l'invitation WhatsApp",
+            variant: 'destructive',
+          });
+        }
+        await refreshGuests();
+        return;
       }
 
       toast({
@@ -200,8 +236,7 @@ const Invitations = () => {
           ? `Discussion avec ${guest.name}. ${withoutPhone} invité(s) sans numéro ignoré(s).`
           : `Discussion avec ${guest.name}`,
       });
-      setSelectedGuests([]);
-      refreshGuests();
+      await refreshGuests();
       return;
     }
 
@@ -232,6 +267,8 @@ const Invitations = () => {
         return;
       } else if (selectedMethod === 'sms') {
         await invitationsApi.sendBulk(selectedGuests, selectedEvent, 'sms');
+        const sentIds = new Set(selectedGuests);
+        setGuests((prev) => prev.filter((g) => !sentIds.has(resolveGuestId(g))));
       }
 
       toast({
@@ -241,8 +278,10 @@ const Invitations = () => {
       
       setSelectedGuests([]);
       await refreshGuests();
-    } catch {
-      toast({ title: 'Erreur', description: 'Échec de l\'envoi', variant: 'destructive' });
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : "Échec de l'envoi";
+      toast({ title: 'Erreur', description: message, variant: 'destructive' });
+      await refreshGuests();
     } finally {
       setSending(false);
     }
@@ -320,11 +359,19 @@ const Invitations = () => {
                     <CardHeader>
                       <CardTitle>Invités à contacter</CardTitle>
                       <p className="text-sm text-muted-foreground">
-                        {guestsToContact.length} invité{guestsToContact.length !== 1 ? 's' : ''} sans invitation envoyée
+                        {loadingGuests
+                          ? 'Chargement des personnes disponibles…'
+                          : `${guestsToContact.length} personne${guestsToContact.length !== 1 ? 's' : ''} encore disponible${guestsToContact.length !== 1 ? 's' : ''} pour une invitation`}
                       </p>
                     </CardHeader>
 
                     <CardContent className="space-y-2">
+                      {guestsError && (
+                        <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive mb-2">
+                          {guestsError}
+                        </div>
+                      )}
+
                       <div className="flex items-center gap-2 mb-4">
                         <Checkbox
                           checked={
@@ -332,17 +379,23 @@ const Invitations = () => {
                             guestsToContact.every(g => selectedGuests.includes(resolveGuestId(g)))
                           }
                           onCheckedChange={toggleAll}
+                          disabled={loadingGuests || guestsToContact.length === 0}
                         />
                         <span className="text-sm text-muted-foreground">
                           Tout sélectionner ({guestsToContact.length})
                         </span>
                       </div>
 
-                      {guestsToContact.length === 0 ? (
+                      {loadingGuests ? (
+                        <div className="flex justify-center py-12">
+                          <div className="animate-spin h-8 w-8 border-b-2 border-primary rounded-full" />
+                        </div>
+                      ) : guestsToContact.length === 0 ? (
                         <div className="text-center py-12">
                           <CheckCircle className="mx-auto h-12 w-12 text-green-500 mb-4" />
-                          <p className="font-semibold">Tous les invités ont reçu une invitation</p>
+                          <p className="font-semibold">Aucune personne disponible à inviter</p>
                           <p className="text-sm text-muted-foreground mt-2">
+                            Tous les invités de cet événement ont déjà une invitation.
                             Consultez l&apos;onglet Historique pour voir les envois effectués.
                           </p>
                         </div>
@@ -497,6 +550,8 @@ const Invitations = () => {
           selectedGuests={guestsToContact.filter((g) => selectedGuests.includes(resolveGuestId(g)))}
           event={events.find(e => (e._id || e.id) === selectedEvent) || null}
           onSuccess={() => {
+            const sentIds = new Set(selectedGuests);
+            setGuests((prev) => prev.filter((g) => !sentIds.has(resolveGuestId(g))));
             setSelectedGuests([]);
             refreshGuests();
           }}
@@ -510,6 +565,8 @@ const Invitations = () => {
           eventId={selectedEvent}
           templateId={whatsappTemplateId}
           onComplete={() => {
+            const sentIds = new Set(whatsappBulkGuests.map(resolveGuestId));
+            setGuests((prev) => prev.filter((g) => !sentIds.has(resolveGuestId(g))));
             setSelectedGuests([]);
             setWhatsappBulkOpen(false);
             refreshGuests();

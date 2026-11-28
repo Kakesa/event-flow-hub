@@ -64,8 +64,10 @@ const Events = () => {
   const getGuestCount = (eventId: string) => guestsMap[eventId]?.length || 0;
 
   const handleDeleteEvent = (eventId: string) => {
-    setEvents(prev => prev.filter(e => e._id !== eventId));
-    setGuestsMap(prev => {
+    setEvents((prev) =>
+      prev.filter((e) => String(e._id || e.id) !== String(eventId)),
+    );
+    setGuestsMap((prev) => {
       const copy = { ...prev };
       delete copy[eventId];
       return copy;
@@ -143,17 +145,20 @@ const Events = () => {
           </div>
         ) : filteredEvents.length > 0 ? (
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {filteredEvents.map(event => (
+            {filteredEvents.map((event) => {
+              const eventId = String(event._id || event.id);
+              return (
               <EventCard
-                key={event._id}
+                key={eventId}
                 event={event}
-                guestCount={getGuestCount(event._id)}
+                guestCount={getGuestCount(eventId)}
                 onDelete={handleDeleteEvent}
                 canEdit={canUpdate('events')}
                 canDelete={canDelete('events')}
-                onOpen={() => fetchGuestsForEvent(event._id)}
+                onOpen={() => fetchGuestsForEvent(eventId)}
               />
-            ))}
+              );
+            })}
           </div>
         ) : (
           <div className="flex flex-col items-center justify-center py-16 text-center">

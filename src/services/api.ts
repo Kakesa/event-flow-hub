@@ -208,6 +208,8 @@ export const contactApi = {
     phone?: string;
     eventType?: string;
     message?: string;
+    website?: string;
+    _formStartedAt?: number;
   }): Promise<ApiResponse<{ message?: string }>> => {
     const res = await fetch(`${API_BASE_URL}/contact`, {
       method: "POST",
@@ -219,6 +221,8 @@ export const contactApi = {
         phone: data.phone?.trim() || undefined,
         eventType: data.eventType || undefined,
         message: data.message?.trim() || undefined,
+        website: data.website || "",
+        _formStartedAt: data._formStartedAt,
       }),
     });
 
@@ -390,10 +394,21 @@ export const guestsApi = {
   // ❌ supprimé : getAll (route inexistante)
 
   // ✅ GET /guests/event/:eventId
-  getByEvent: async (eventId: string): Promise<ApiResponse<Guest[]>> => {
-    const res = await fetch(`${API_BASE_URL}/guests/event/${eventId}`, {
-      headers: getHeaders(),
-    });
+  getByEvent: async (
+    eventId: string,
+    options?: { excludeInvited?: boolean },
+  ): Promise<ApiResponse<Guest[]>> => {
+    const params = new URLSearchParams();
+    if (options?.excludeInvited) {
+      params.set('excludeInvited', 'true');
+    }
+    const query = params.toString();
+    const res = await fetch(
+      `${API_BASE_URL}/guests/event/${eventId}${query ? `?${query}` : ''}`,
+      {
+        headers: getHeaders(),
+      },
+    );
 
     const result = await handleResponse<{ success: boolean; data: any[] }>(res);
     const guests: Guest[] =

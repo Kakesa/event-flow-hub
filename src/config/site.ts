@@ -5,7 +5,7 @@ export const SITE_URL = (
 
 export const SITE_NAME = 'HK Event';
 
-export const DEFAULT_OG_IMAGE = `${SITE_URL}/pwa-icon-512.png`;
+export const DEFAULT_OG_IMAGE = `${SITE_URL}/images/og-share.png`;
 
 export const absoluteUrl = (path: string) =>
   `${SITE_URL}${path.startsWith('/') ? path : `/${path}`}`;
