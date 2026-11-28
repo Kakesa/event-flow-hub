@@ -2,7 +2,8 @@ import type { Guest, Invitation } from '@/types/models';
 
 /** Identifiant stable d'un invité (id ou _id). */
 export function resolveGuestId(guest: Guest): string {
-  return String(guest.id || guest._id || '');
+  const anyGuest = guest as Guest & { _id?: string };
+  return String(anyGuest.id || anyGuest._id || '');
 }
 
 /** Identifiant invité depuis une invitation (guestId peuplé ou string). */

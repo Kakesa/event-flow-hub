@@ -155,6 +155,26 @@ export const WeddingFooter = () => (
       <p className="text-sm font-light max-w-md mx-auto">
         La plateforme de gestion d&apos;événements la plus élégante d&apos;Afrique.
       </p>
+      <nav
+        aria-label="Pied de page"
+        className="mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-sm"
+      >
+        <Link to="/services" className="text-[#d4bc94] hover:underline">
+          Services
+        </Link>
+        <Link to="/galerie" className="text-[#d4bc94] hover:underline">
+          Galerie
+        </Link>
+        <a href="/#demo" className="text-[#d4bc94] hover:underline">
+          Demander une démo
+        </a>
+        <Link to="/privacy" className="text-[#d4bc94] hover:underline">
+          Politique de confidentialité
+        </Link>
+        <Link to="/auth" className="text-[#d4bc94] hover:underline">
+          Connexion
+        </Link>
+      </nav>
       <div className="wedding-divider my-8 text-[#b8956c]">✦</div>
       <p className="text-xs">
         © {new Date().getFullYear()} HK Event. Tous droits réservés. ·{' '}

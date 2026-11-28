@@ -30,6 +30,9 @@ const PRIVATE_PREFIXES = [
   '/settings',
   '/users',
   '/superadmin',
+  '/tables',
+  '/marque-tables',
+  '/tarification',
   '/rsvp',
   '/invite',
   '/checkin',
@@ -55,6 +58,24 @@ export const getSEOForPath = (pathname: string): PageSEO => {
         'Créez votre compte HK Event gratuitement. Organisez mariages, galas et événements avec invitations, RSVP et scanner QR.',
       path: pathname,
       noindex: true,
+    };
+  }
+
+  if (pathname === '/auth/reset-password') {
+    return {
+      title: `Réinitialiser le mot de passe | ${SITE_NAME}`,
+      description: 'Définissez un nouveau mot de passe pour votre compte HK Event.',
+      path: pathname,
+      noindex: true,
+    };
+  }
+
+  if (pathname === '/privacy') {
+    return {
+      title: `Politique de confidentialité | ${SITE_NAME}`,
+      description:
+        'Comment HK Event collecte, utilise et protège vos données personnelles (comptes, événements, invitations, RSVP et formulaires de contact).',
+      path: '/privacy',
     };
   }
 
@@ -142,7 +163,22 @@ export const getSEOForPath = (pathname: string): PageSEO => {
           name: SITE_NAME,
           applicationCategory: 'BusinessApplication',
           operatingSystem: 'Web',
-          offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+          offers: [
+            {
+              '@type': 'Offer',
+              name: 'Essai / Free',
+              price: '0',
+              priceCurrency: 'USD',
+            },
+            {
+              '@type': 'Offer',
+              name: 'Premium / Enterprise',
+              description: 'Plans payants selon le volume d’invités et les options',
+              priceCurrency: 'USD',
+              availability: 'https://schema.org/InStock',
+              url: absoluteUrl('/tarification'),
+            },
+          ],
           description: DEFAULT_SEO.description,
           url: SITE_URL,
         },

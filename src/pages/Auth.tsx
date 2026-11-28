@@ -523,7 +523,11 @@ const Auth = () => {
         </Card>
 
         <p className="text-center text-xs text-muted-foreground mt-6">
-          En continuant, vous acceptez nos conditions d'utilisation
+          En continuant, vous acceptez notre{' '}
+          <Link to="/privacy" className="text-[#b8956c] underline hover:text-[#4a5a44]">
+            politique de confidentialité
+          </Link>
+          .
         </p>
       </div>
     </div>

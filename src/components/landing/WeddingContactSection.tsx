@@ -31,7 +31,9 @@ const WeddingContactSection = () => {
     phone: '',
     eventType: '',
     message: '',
+    website: '',
   });
+  const [formStartedAt] = useState(() => Date.now());
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
   const [submittedName, setSubmittedName] = useState('');
@@ -42,14 +44,21 @@ const WeddingContactSection = () => {
       toast.error('Veuillez renseigner votre nom et votre e-mail.');
       return;
     }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(demoForm.email.trim())) {
+      toast.error('Adresse e-mail invalide.');
+      return;
+    }
 
     setSending(true);
     try {
-      await contactApi.requestDemo(demoForm);
+      await contactApi.requestDemo({
+        ...demoForm,
+        _formStartedAt: formStartedAt,
+      });
       setSubmittedName(demoForm.name.trim());
       setSent(true);
       toast.success('Demande envoyée ! Nous vous contactons très bientôt.');
-      setDemoForm({ name: '', email: '', phone: '', eventType: '', message: '' });
+      setDemoForm({ name: '', email: '', phone: '', eventType: '', message: '', website: '' });
       setTimeout(() => setSent(false), 4000);
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Impossible d\'envoyer la demande';
@@ -118,7 +127,20 @@ const WeddingContactSection = () => {
                 </p>
               </div>
             ) : (
-              <form onSubmit={handleDemoRequest} className="space-y-5">
+              <form onSubmit={handleDemoRequest} className="relative space-y-5">
+                {/* Honeypot anti-spam — ne pas remplir */}
+                <div className="absolute -left-[9999px] opacity-0 h-0 w-0 overflow-hidden" aria-hidden="true">
+                  <label htmlFor="demo-website">Site web</label>
+                  <input
+                    id="demo-website"
+                    name="website"
+                    type="text"
+                    tabIndex={-1}
+                    autoComplete="off"
+                    value={demoForm.website}
+                    onChange={(e) => setDemoForm((p) => ({ ...p, website: e.target.value }))}
+                  />
+                </div>
                 <div className="grid sm:grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label htmlFor="demo-name" className="text-[#4a5a44] flex items-center gap-1">

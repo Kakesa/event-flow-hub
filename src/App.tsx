@@ -35,6 +35,7 @@ const Users = lazy(() => import("./pages/Users"));
 const GalleryPage = lazy(() => import("./pages/GalleryPage"));
 const ServicesIndexPage = lazy(() => import("./pages/ServicesIndexPage"));
 const ServicePage = lazy(() => import("./pages/ServicePage"));
+const PrivacyPolicy = lazy(() => import("./pages/PrivacyPolicy"));
 const TablesPage = lazy(() => import("./pages/TablesPage"));
 const TableSetupWizard = lazy(() => import("./pages/TableSetupWizard"));
 const FloorPlanPage = lazy(() => import("./pages/FloorPlanPage"));
@@ -84,6 +85,7 @@ const App = () => (
               <Route path="/services" element={<ServicesIndexPage />} />
               <Route path="/services/:slug" element={<ServicePage />} />
               <Route path="/galerie" element={<GalleryPage />} />
+              <Route path="/privacy" element={<PrivacyPolicy />} />
 
               {/* Protected routes */}
               <Route path="/dashboard" element={<ProtectedRoute><Index /></ProtectedRoute>} />
