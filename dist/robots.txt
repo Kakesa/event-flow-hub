@@ -3,6 +3,7 @@ Allow: /
 Allow: /services
 Allow: /services/
 Allow: /galerie
+Allow: /privacy
 
 Disallow: /dashboard
 Disallow: /events
@@ -14,8 +15,12 @@ Disallow: /scanner
 Disallow: /settings
 Disallow: /users
 Disallow: /superadmin
+Disallow: /tables
+Disallow: /marque-tables
+Disallow: /tarification
 Disallow: /auth
 Disallow: /rsvp/
 Disallow: /invite/
+Disallow: /checkin
 
 Sitemap: https://www.hkeventscd.com/sitemap.xml
