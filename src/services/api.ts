@@ -390,10 +390,21 @@ export const guestsApi = {
   // ❌ supprimé : getAll (route inexistante)
 
   // ✅ GET /guests/event/:eventId
-  getByEvent: async (eventId: string): Promise<ApiResponse<Guest[]>> => {
-    const res = await fetch(`${API_BASE_URL}/guests/event/${eventId}`, {
-      headers: getHeaders(),
-    });
+  getByEvent: async (
+    eventId: string,
+    options?: { excludeInvited?: boolean },
+  ): Promise<ApiResponse<Guest[]>> => {
+    const params = new URLSearchParams();
+    if (options?.excludeInvited) {
+      params.set('excludeInvited', 'true');
+    }
+    const query = params.toString();
+    const res = await fetch(
+      `${API_BASE_URL}/guests/event/${eventId}${query ? `?${query}` : ''}`,
+      {
+        headers: getHeaders(),
+      },
+    );
 
     const result = await handleResponse<{ success: boolean; data: any[] }>(res);
     const guests: Guest[] =

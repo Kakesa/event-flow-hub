@@ -1042,7 +1042,11 @@ const SuperAdminDashboard = () => {
                           {event.location}
                         </TableCell>
                         <TableCell className="text-right">
-                          <Button variant="ghost" size="icon" onClick={() => navigate(`/events/${event.id}/edit`)}>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => navigate(`/events/edit/${event._id || event.id}`)}
+                          >
                             <ExternalLink className="h-4 w-4" />
                           </Button>
                         </TableCell>

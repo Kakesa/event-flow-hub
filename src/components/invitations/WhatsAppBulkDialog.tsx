@@ -18,6 +18,7 @@ import { useToast } from '@/hooks/use-toast';
 import { buildDefaultInviteMessage, guestHasPhone, openWhatsAppInvite } from '@/utils/whatsappInvite';
 import { logWhatsAppAction } from '@/lib/whatsappLog';
 import { getStoredWhatsAppTemplateId, type WhatsAppTemplateCustomization } from '@/lib/whatsappTemplates';
+import { resolveGuestId } from '@/utils/invitationUtils';
 
 interface WhatsAppBulkDialogProps {
   open: boolean;
@@ -90,19 +91,41 @@ const WhatsAppBulkDialog = ({
         : buildDefaultInviteMessage(currentGuest, event, eventId, templateId, customization);
       openWhatsAppInvite(currentGuest.phone!, message);
 
+      const guestId = resolveGuestId(currentGuest);
+      let recorded = false;
       try {
-        await invitationsApi.send(currentGuest.id, eventId, 'whatsapp');
-        logWhatsAppAction(eventId, currentGuest.id, currentGuest.name, 'sent');
-      } catch (err) {
-        console.error(err);
+        await invitationsApi.send(guestId, eventId, 'whatsapp');
+        logWhatsAppAction(eventId, guestId, currentGuest.name, 'sent');
+        setSentCount((c) => c + 1);
+        recorded = true;
+      } catch (err: unknown) {
+        const code = (err as { code?: string })?.code;
+        const message = err instanceof Error ? err.message : '';
+        if (code === 'INVITATION_ALREADY_EXISTS' || message.toLowerCase().includes('déjà une invitation')) {
+          logWhatsAppAction(eventId, guestId, currentGuest.name, 'sent');
+          setSkippedCount((c) => c + 1);
+          toast({
+            title: 'Déjà invité',
+            description: `${currentGuest.name} a déjà une invitation pour cet événement.`,
+            variant: 'destructive',
+          });
+        } else {
+          console.error(err);
+          toast({
+            title: 'Erreur',
+            description: message || "Impossible d'enregistrer l'invitation",
+            variant: 'destructive',
+          });
+        }
       }
 
-      setSentCount((c) => c + 1);
       setReadyForNext(true);
-      toast({
-        title: 'WhatsApp ouvert',
-        description: `Envoyez le message à ${currentGuest.name}, puis cliquez sur « Étape suivante ».`,
-      });
+      if (recorded) {
+        toast({
+          title: 'WhatsApp ouvert',
+          description: `Envoyez le message à ${currentGuest.name}, puis cliquez sur « Étape suivante ».`,
+        });
+      }
     } finally {
       setOpening(false);
     }

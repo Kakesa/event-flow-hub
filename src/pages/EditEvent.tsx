@@ -23,24 +23,65 @@ const eventThemes = [
   { id: 'baby', name: 'Baby Shower', color: '#4CAF50', icon: Baby },
 ];
 
+/** Aligné sur CreateEvent pour les données déjà en base */
 const eventTypes = [
-  { value: 'wedding', label: 'Mariage' },
-  { value: 'birthday', label: 'Anniversaire' },
-  { value: 'corporate', label: 'Événement corporate' },
-  { value: 'graduation', label: 'Remise de diplôme' },
-  { value: 'babyshower', label: 'Baby Shower' },
-  { value: 'party', label: 'Fête' },
-  { value: 'other', label: 'Autre' },
+  { value: 'Mariage', label: 'Mariage' },
+  { value: 'Anniversaire', label: 'Anniversaire' },
+  { value: 'Événement corporate', label: 'Événement corporate' },
+  { value: 'Remise de diplôme', label: 'Remise de diplôme' },
+  { value: 'Baby Shower', label: 'Baby Shower' },
+  { value: 'Fête', label: 'Fête' },
+  { value: 'Autre', label: 'Autre' },
 ];
+
+const legacyTypeMap: Record<string, string> = {
+  wedding: 'Mariage',
+  birthday: 'Anniversaire',
+  corporate: 'Événement corporate',
+  graduation: 'Remise de diplôme',
+  babyshower: 'Baby Shower',
+  party: 'Fête',
+  other: 'Autre',
+};
+
+const normalizeEventType = (type?: string) => {
+  if (!type) return '';
+  if (eventTypes.some((item) => item.value === type)) return type;
+  return legacyTypeMap[type.toLowerCase()] || type;
+};
+
+const normalizeEventDate = (date?: string) => {
+  if (!date) return '';
+  const raw = String(date);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+  const parsed = new Date(raw);
+  if (Number.isNaN(parsed.getTime())) return raw.slice(0, 10);
+  return parsed.toISOString().slice(0, 10);
+};
+
+type FormDataType = {
+  title: string;
+  type: string;
+  description: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  location: string;
+  dressCode: string;
+  dressCodeNotes: string;
+  theme: string;
+  coverImage: File | null;
+};
 
 const EditEvent = () => {
   const navigate = useNavigate();
   const { eventId } = useParams();
   const [isLoading, setIsLoading] = useState(false);
+  const [isFetching, setIsFetching] = useState(true);
   const [isDeleting, setIsDeleting] = useState(false);
   const [coverPreview, setCoverPreview] = useState<string | null>(null);
 
-  const [formData, setFormData] = useState<any>({
+  const [formData, setFormData] = useState<FormDataType>({
     title: '',
     type: '',
     description: '',
@@ -51,34 +92,36 @@ const EditEvent = () => {
     dressCode: '',
     dressCodeNotes: '',
     theme: 'elegant',
-    coverImage: null as File | null,
+    coverImage: null,
   });
 
-  // Load event from API
   useEffect(() => {
     if (!eventId) return;
 
     const fetchEvent = async () => {
+      setIsFetching(true);
       try {
         const res = await eventsApi.getById(eventId);
         const event = res.data;
         setFormData({
-          title: event.title,
-          type: event.type,
-          description: event.description,
-          date: event.date,
-          startTime: event.startTime,
-          endTime: event.endTime,
-          location: event.location,
+          title: event.title || '',
+          type: normalizeEventType(event.type),
+          description: event.description || '',
+          date: normalizeEventDate(event.date),
+          startTime: event.startTime || '',
+          endTime: event.endTime || '',
+          location: event.location || '',
           dressCode: event.dressCode || '',
           dressCodeNotes: event.dressCodeNotes || '',
           theme: event.theme || 'elegant',
           coverImage: null,
         });
-        setCoverPreview(event.coverImage);
+        setCoverPreview(event.coverImage || null);
       } catch (error: any) {
-        toast.error('Impossible de charger l’événement');
+        toast.error(error?.message || 'Impossible de charger l’événement');
         navigate('/events');
+      } finally {
+        setIsFetching(false);
       }
     };
 
@@ -88,7 +131,7 @@ const EditEvent = () => {
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      setFormData({ ...formData, coverImage: file });
+      setFormData((prev) => ({ ...prev, coverImage: file }));
       const reader = new FileReader();
       reader.onloadend = () => setCoverPreview(reader.result as string);
       reader.readAsDataURL(file);
@@ -98,7 +141,7 @@ const EditEvent = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!formData.title || !formData.date || !formData.location) {
+    if (!formData.title || !formData.type || !formData.date || !formData.location) {
       toast.error('Veuillez remplir tous les champs obligatoires');
       return;
     }
@@ -107,16 +150,26 @@ const EditEvent = () => {
 
     try {
       const updateData = new FormData();
-      Object.entries(formData).forEach(([key, value]) => {
-        if (value !== null) updateData.append(key, value as any);
-      });
+      updateData.append('title', formData.title.trim());
+      updateData.append('type', formData.type);
+      updateData.append('description', formData.description?.trim() || '');
+      updateData.append('date', formData.date);
+      updateData.append('startTime', formData.startTime || '');
+      updateData.append('endTime', formData.endTime || '');
+      updateData.append('location', formData.location.trim());
+      updateData.append('dressCode', formData.dressCode?.trim() || '');
+      updateData.append('dressCodeNotes', formData.dressCodeNotes?.trim() || '');
+      updateData.append('theme', formData.theme);
+      if (formData.coverImage) {
+        updateData.append('coverImage', formData.coverImage);
+      }
 
       await eventsApi.update(eventId!, updateData);
 
       toast.success('Événement mis à jour avec succès!');
       navigate('/events');
     } catch (error: any) {
-      toast.error('Erreur lors de la mise à jour de l’événement');
+      toast.error(error?.message || 'Erreur lors de la mise à jour de l’événement');
     } finally {
       setIsLoading(false);
     }
@@ -128,17 +181,26 @@ const EditEvent = () => {
       await eventsApi.delete(eventId!);
       toast.success('Événement supprimé');
       navigate('/events');
-    } catch (error) {
-      toast.error('Impossible de supprimer l’événement');
+    } catch (error: any) {
+      toast.error(error?.message || 'Impossible de supprimer l’événement');
     } finally {
       setIsDeleting(false);
     }
   };
 
+  if (isFetching) {
+    return (
+      <DashboardLayout>
+        <div className="flex items-center justify-center py-24">
+          <div className="animate-spin h-8 w-8 border-b-2 border-primary rounded-full" />
+        </div>
+      </DashboardLayout>
+    );
+  }
+
   return (
     <DashboardLayout>
       <div className="max-w-3xl mx-auto">
-        {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
           <div>
             <Button variant="ghost" onClick={() => navigate('/events')} className="mb-2 -ml-4">
@@ -179,19 +241,18 @@ const EditEvent = () => {
               <CardDescription>Modifiez les détails de votre événement</CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
-              {/* Cover Image */}
               <div className="space-y-2">
                 <Label>Image de couverture</Label>
                 <div className={`relative border-2 border-dashed rounded-xl transition-all cursor-pointer hover:border-primary/50 ${coverPreview ? 'border-primary' : 'border-border'}`}>
                   <input type="file" accept="image/*" onChange={handleImageChange} className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10" />
                   {coverPreview ? (
                     <div className="relative h-48 rounded-lg overflow-hidden bg-gray-900/10">
-                      <img 
+                      <img
                         src={coverPreview.startsWith('data:')
                           ? coverPreview
                           : (resolveAssetUrl(coverPreview) ?? coverPreview)}
-                        alt="Preview" 
-                        className="w-full h-full object-contain" 
+                        alt="Preview"
+                        className="w-full h-full object-contain"
                       />
                       <div className="absolute inset-0 bg-black/50 flex items-center justify-center opacity-0 hover:opacity-100 transition-opacity">
                         <p className="text-white font-medium">Changer l'image</p>
@@ -207,7 +268,6 @@ const EditEvent = () => {
                 </div>
               </div>
 
-              {/* Basic Info */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2 sm:col-span-2">
                   <Label htmlFor="title">Titre de l'événement *</Label>
@@ -285,7 +345,6 @@ const EditEvent = () => {
                 </div>
               </div>
 
-              {/* Theme Selection */}
               <div className="space-y-3">
                 <Label>Thème de l'événement</Label>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
@@ -303,7 +362,6 @@ const EditEvent = () => {
                 </div>
               </div>
 
-              {/* Submit Button */}
               <div className="flex justify-end gap-3 pt-4 border-t border-border">
                 <Button type="button" variant="outline" onClick={() => navigate('/events')}>Annuler</Button>
                 <Button type="submit" disabled={isLoading}>
