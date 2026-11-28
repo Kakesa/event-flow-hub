@@ -12,10 +12,13 @@ dev-dist
 node_modules
 *.local
 
-# Env — ne jamais committer de secrets (VITE_* reste public une fois bundlé)
+# Env — secrets locaux hors git ; garder les env Vite publics versionnés
 .env
-.env.*
+.env.local
+.env.*.local
 !.env.example
+!.env.development
+!.env.production
 
 # Editor directories and files
 .vscode/*
